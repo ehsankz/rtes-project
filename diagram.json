@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "author": "ehsankz",
+  "editor": "wokwi",
+  "parts": [
+    {"type":"board-esp32-devkit-c-v4","id":"esp","left":-50,"top":-10,"attrs":{}},
+    {"type":"wokwi-lcd2004","id":"screen","left":-144,"top":-235,"attrs":{"pins":"i2c","background":"blue"}},
+    {"type":"wokwi-hc-sr04","id":"range","left":135,"top":-25,"attrs":{"distance":"220"}},
+    {"type":"wokwi-pushbutton","id":"run","left":-207,"top":42,"attrs":{"color":"green","label":"A • RUN","key":"A","bounce":"0"}},
+    {"type":"wokwi-pushbutton","id":"mode","left":-207,"top":136,"attrs":{"color":"blue","label":"B • MODE","key":"B","bounce":"0"}},
+    {"type":"wokwi-led","id":"led0","left":160,"top":135,"attrs":{"color":"limegreen"}},
+    {"type":"wokwi-resistor","id":"r0","left":138,"top":217,"attrs":{"value":"330"},"rotate":90},
+    {"type":"wokwi-led","id":"led1","left":222,"top":135,"attrs":{"color":"orange"}},
+    {"type":"wokwi-resistor","id":"r1","left":200,"top":217,"attrs":{"value":"330"},"rotate":90},
+    {"type":"wokwi-led","id":"led2","left":284,"top":135,"attrs":{"color":"red"}},
+    {"type":"wokwi-resistor","id":"r2","left":262,"top":217,"attrs":{"value":"330"},"rotate":90}
+  ],
+  "connections": [
+    ["led0:C","r0:1","black",["v0"]],
+    ["r0:2","esp:GND.1","black",["v18","h-350"]],
+    ["led0:A","esp:27","green",["v8","h-54"]],
+    ["led1:C","r1:1","black",["v0"]],
+    ["r1:2","esp:GND.1","black",["v23","h-350"]],
+    ["led1:A","esp:14","orange",["v18","h-123"]],
+    ["led2:C","r2:1","black",["v0"]],
+    ["r2:2","esp:GND.1","black",["v28","h-350"]],
+    ["led2:A","esp:13","red",["v28","h-192"]],
+    ["screen:VCC","esp:5V","red",["h-115","v405"]],
+    ["screen:GND","esp:GND.1","black",["h-98","v415","h175"]],
+    ["screen:SDA","esp:21","blue",["h-27","v154","h262","v100"]],
+    ["screen:SCL","esp:22","purple",["h-17","v133","h265","v90"]],
+    ["range:TRIG","esp:19","green",["v18"]],
+    ["range:ECHO","esp:18","blue",["v29"]],
+    ["range:GND","esp:GND.2","black",["v8","h90","v-118","h-235","v52"]],
+    ["range:VCC","esp:5V","red",["v8","h-57","v188","h-220","v-52"]],
+    ["run:1.r","esp:25","green",["h45","v25"]],
+    ["mode:1.r","esp:26","blue",["h60","v-47"]],
+    ["run:2.l","esp:GND.1","black",["h-22","v128","h156","v-54"]],
+    ["mode:2.l","esp:GND.1","black",["h-22","v35","h156","v-45"]]
+  ],
+  "dependencies": {},
+  "serialMonitor": {
+    "display": "never"
+  }
+}
