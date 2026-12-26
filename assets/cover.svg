@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="230" viewBox="0 0 1120 230" role="img" aria-label="Adaptive cruise control">
+<defs>
+ <linearGradient id="bg"><stop stop-color="#0c1826"/><stop offset="1" stop-color="#153947"/></linearGradient>
+ <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#abefe1" opacity=".14"/></pattern>
+ <g id="car">
+  <rect x="0" y="0" width="128" height="62" rx="18" fill="currentColor"/>
+  <rect x="22" y="5" width="76" height="52" rx="13" fill="#102434"/>
+  <path d="M37 9H71L80 53H37Z" fill="currentColor"/>
+  <path d="M119 9v12m0 20v12" stroke="white" stroke-width="5"/><path d="M5 10v12m0 18v12" stroke="#f87171" stroke-width="5"/>
+ </g>
+</defs>
+<rect width="1120" height="230" rx="22" fill="url(#bg)"/>
+<rect width="1120" height="230" rx="22" fill="url(#dots)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="44" y="57" font-size="16" letter-spacing="3.5" font-weight="700" fill="#65ebce">RTES   /   PROJECT 04</text>
+<text x="42" y="125" fill="#fff" font-weight="700" font-size="43">Adaptive Cruise Control</text>
+<text x="45" y="176" font-size="21" fill="#c0d5df">ESP32     /     FreeRTOS     /     Emergency braking</text>
+<path d="M620 51H1120M620 179H1120" stroke="#819caf" stroke-width="2" stroke-dasharray="34 20"/>
+<use href="#car" x="642" y="84" color="#62e8c1"/><use href="#car" x="949" y="84" color="#fdb96b"/>
+<path d="M793 91q20 24 0 48M817 77q32 38 0 76M842 66q44 49 0 98" fill="none" stroke="#62e8c1" stroke-width="6" stroke-linecap="round"/>
+<path d="M878 114h56m-9 -6 9 6 -9 6" fill="none" stroke="#92afc1" stroke-width="2"/>
+</g></svg>
