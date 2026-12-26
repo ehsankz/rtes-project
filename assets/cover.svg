@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="230" viewBox="0 0 1120 230" role="img" aria-label="Industrial sorting conveyor">
+<defs>
+ <linearGradient id="bg"><stop stop-color="#0c1826"/><stop offset="1" stop-color="#153947"/></linearGradient>
+ <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#abefe1" opacity=".14"/></pattern>
+ <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#5aefc5" stop-opacity=".5"/><stop offset="1" stop-color="#5aefc5" stop-opacity=".02"/></linearGradient>
+</defs>
+<rect width="1120" height="230" rx="22" fill="url(#bg)"/>
+<rect width="1120" height="230" rx="22" fill="url(#dots)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="44" y="57" font-size="16" letter-spacing="3.5" font-weight="700" fill="#65ebce">RTES   /   PROJECT 13</text>
+<text x="42" y="125" fill="#fff" font-weight="700" font-size="42">Industrial Sorting Conveyor</text>
+<text x="45" y="176" font-size="21" fill="#c0d5df">ESP32     /     FreeRTOS     /     Color and size sorting</text>
+</g>
+<path d="M673 176v24m350-24v24" stroke="#88aaba" stroke-width="12"/>
+<path d="M656 201h34m316 0h34" stroke="#456979" stroke-width="6" stroke-linecap="round"/>
+<rect x="628" y="142" width="440" height="42" rx="21" fill="#0b1c2a" stroke="#85a6b7" stroke-width="4"/>
+<circle cx="648" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="648" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="688" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="688" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="728" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="728" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="768" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="768" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="808" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="808" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="848" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="848" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="888" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="888" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="928" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="928" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="968" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="968" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="1008" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="1008" cy="163" r="3" fill="#a5cbda"/>
+<circle cx="1048" cy="163" r="11" stroke="#52758b" stroke-width="3" fill="#1c4051"/><circle cx="1048" cy="163" r="3" fill="#a5cbda"/>
+<path d="M800 140V55Q800 42 813 42H898" stroke="#77a6b9" stroke-width="10" fill="none"/>
+<rect x="820" y="29" width="67" height="29" rx="7" fill="#5aefc5"/>
+<rect x="827" y="38" width="53" height="10" rx="4" fill="#0e3541"/>
+<path d="M834 58h40l30 80H804Z" fill="url(#beam)"/>
+<g transform="translate(669 85)"><rect width="62" height="54" rx="5" fill="#ff836b"/><path d="M25 0v21l6-4 6 4V0" fill="#fff" opacity=".76"/><rect x="8" y="39" width="19" height="7" rx="2" fill="#102434" opacity=".4"/></g>
+<g transform="translate(826 91)"><rect width="55" height="48" rx="5" fill="#62b5fb"/><path d="M21.5 0v21l6-4 6 4V0" fill="#fff" opacity=".76"/><rect x="8" y="33" width="19" height="7" rx="2" fill="#102434" opacity=".4"/></g>
+<g transform="translate(959 64)"><rect width="80" height="75" rx="5" fill="#fdb96b"/><path d="M34 0v21l6-4 6 4V0" fill="#fff" opacity=".76"/><rect x="8" y="60" width="19" height="7" rx="2" fill="#102434" opacity=".4"/></g>
+<path d="M775 100l9 9-9 9m-14-18 9 9-9 9m156-18 9 9-9 9m-14-18 9 9-9 9" fill="none" stroke="#65ebce" stroke-width="4" stroke-linecap="round"/>
+</svg>
