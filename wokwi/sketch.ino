@@ -1,166 +1,151 @@
 #include <Arduino.h>
-#ifndef ACC_H
-#define ACC_H
+#ifndef SORTER_H
+#define SORTER_H
 #include <stdbool.h>
 #include <stdint.h>
 
 
-typedef enum { WAITING, CLEAR_ROAD, BRAKE, FAULT } Safety;
-typedef enum { IDLE, CRUISE, FOLLOW } Motion;
-typedef struct {
-    Safety safety;
-    Motion motion;
-    int speed;
-    bool rain;
-} Controller;
-typedef struct {
-    uint32_t time_ms;
-    int cm;
-    bool seen;
-} Sample;
 
-void step_acc(Controller *c, Sample s, uint32_t now, bool run, bool mode);
-void start_tasks(void);
-void trigger_ping(void);
-bool button_event(int pin);
-void lamps(int green, int amber, int red);
-void dashboard(Controller c, int cm);
+enum { BELT_MS = 1500, GATE_MS = 800, HOME_MS = 500 };
+typedef enum { READY, TRAVEL, DIVERT, RETURNING } Phase;
+typedef enum { LEFT_BIN, RIGHT_BIN, STRAIGHT_BIN } Lane;
+typedef struct { uint8_t mm; bool blue; } Item;
+typedef struct {
+    Phase phase;
+    Lane lane;
+    Item item;
+    uint32_t since;
+    uint32_t count[3];
+    bool stopped;
+} Sorter;
+typedef struct {
+    Item input;
+    bool load, reset, stop;
+} Events;
+
+Item measure_item(uint16_t color, uint16_t size);
+Lane classify(Item item);
+void advance(Sorter *s, Events e, uint32_t now);
+void stop_irq(void);
+void start_line(void);
+Events read_panel(void);
+void actuate(const Sorter *s);
+void render_panel(const Sorter *s, uint32_t age);
 
 #endif
 
 
 
-static Safety supervise(Safety old, Sample s, uint32_t now, bool reset) {
-    if (!s.seen) return now > 250 ? FAULT : WAITING;
-    if (now - s.time_ms > 250 || s.cm < 2 || s.cm > 400) return FAULT;
-    if (s.cm <= 35) return BRAKE;
-    if ((old == BRAKE || old == FAULT) && !(reset && s.cm >= 50)) return old;
-    return CLEAR_ROAD;
+Item measure_item(uint16_t color, uint16_t size) {
+    Item result = {(uint8_t)(10 + (size * 80u + 2047u) / 4095u), color >= 2048};
+    return result;
 }
 
-void step_acc(Controller *c, Sample s, uint32_t now, bool run, bool mode) {
-    Safety previous = c->safety;
-    c->safety = supervise(previous, s, now, run);
-    if (mode) c->rain = !c->rain;
-    if (c->safety != CLEAR_ROAD || previous == BRAKE || previous == FAULT) {
-        c->motion = IDLE;
-        c->speed = 0;
-        return; // A reset must never double as a start.
-    }
-    if (run) {
-        if (c->motion != IDLE) c->motion = IDLE;
-        else if (s.cm >= 50) c->motion = CRUISE;
-    }
-    if (c->motion == IDLE) {
-        c->speed = 0;
+Lane classify(Item item) {
+    if (item.mm >= 50) return STRAIGHT_BIN;
+    return item.blue ? RIGHT_BIN : LEFT_BIN;
+}
+
+static void enter_phase(Sorter *s, Phase phase, uint32_t now) {
+    s->phase = phase;
+    s->since = now;
+}
+
+void advance(Sorter *s, Events e, uint32_t now) {
+    // Safety always precedes timers and load requests.
+    if (e.stop || s->stopped) {
+        s->stopped = e.stop || !e.reset;
+        enter_phase(s, READY, now);
         return;
     }
-    const int gap = c->rain ? 160 : 120;
-    const int limit = c->rain ? 60 : 90;
-    if (s.cm < gap) c->motion = FOLLOW;
-    if (s.cm >= gap + 10) c->motion = CRUISE;
-
-    int target = limit;
-    if (c->motion == FOLLOW && s.cm < gap)
-        target = limit * (s.cm - 35) / (gap - 35);
-    int delta = target - c->speed;
-    c->speed += delta > 1 ? 1 : (delta < -3 ? -3 : delta);
+    const uint32_t age = now - s->since;
+    switch (s->phase) {
+    case READY:
+        s->item = e.input;
+        s->lane = classify(e.input);
+        if (e.load) enter_phase(s, TRAVEL, now);
+        break;
+    case TRAVEL:
+        if (age >= BELT_MS) enter_phase(s, DIVERT, now);
+        break;
+    case DIVERT:
+        if (age >= GATE_MS) {
+            ++s->count[s->lane];
+            enter_phase(s, RETURNING, now);
+        }
+        break;
+    case RETURNING:
+        if (age >= HOME_MS) enter_phase(s, READY, now);
+        break;
+    }
 }
 
 
+#include <stdlib.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/semphr.h"
-#include "driver/gpio.h"
-#include "esp_timer.h"
 #include "esp_attr.h"
+#include "esp_timer.h"
+#include "driver/gpio.h"
 
-static portMUX_TYPE edge_lock = portMUX_INITIALIZER_UNLOCKED;
-static volatile uint32_t rising_us;
-static volatile bool rising_seen;
-static volatile Sample latest;
-static SemaphoreHandle_t display_lock;
-static Controller shown;
-static int distance_cm;
+static portMUX_TYPE stop_lock = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool stop_pending;
+static SemaphoreHandle_t snapshot_lock;
+static Sorter snapshot;
 
-static uint32_t clock_ms(void) {
+void IRAM_ATTR stop_irq(void) {
+    portENTER_CRITICAL_ISR(&stop_lock);
+    stop_pending = true;
+    portEXIT_CRITICAL_ISR(&stop_lock);
+}
+
+static uint32_t line_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
-}
-
-// Measure both ECHO edges without making the control task wait for a pulse.
-void IRAM_ATTR echo_edge(void) {
-    int64_t stamp = esp_timer_get_time();
-    uint32_t us = (uint32_t)stamp;
-    portENTER_CRITICAL_ISR(&edge_lock);
-    if (gpio_get_level(GPIO_NUM_18)) {
-        rising_us = us;
-        rising_seen = true;
-    } else if (rising_seen) {
-        uint32_t width = us - rising_us;
-        latest.cm = width > 24000 ? 0 : (int)((width + 29) / 58);
-        latest.time_ms = (uint32_t)(stamp / 1000);
-        latest.seen = true;
-        rising_seen = false;
-    }
-    portEXIT_CRITICAL_ISR(&edge_lock);
-}
-
-static void ping_task(void *arg) {
-    (void)arg;
-    TickType_t last = xTaskGetTickCount();
-    for (;;) {
-        trigger_ping();
-        vTaskDelayUntil(&last, pdMS_TO_TICKS(80));
-    }
 }
 
 static void control_task(void *arg) {
     (void)arg;
-    Controller c = {WAITING, IDLE, 0, false};
+    Sorter line = {READY, LEFT_BIN, {10, false}, 0, {0, 0, 0}, false};
     TickType_t last = xTaskGetTickCount();
-    uint32_t boot = clock_ms();
     for (;;) {
-        portENTER_CRITICAL(&edge_lock);
-        Sample s = {latest.time_ms, latest.cm, latest.seen};
-        portEXIT_CRITICAL(&edge_lock);
-        uint32_t now = clock_ms();
-        step_acc(&c, s, s.seen ? now : now - boot, button_event(25), button_event(26));
-        lamps(c.motion == CRUISE, c.motion == FOLLOW,
-              c.safety == BRAKE || c.safety == FAULT);
-        xSemaphoreTake(display_lock, portMAX_DELAY);
-        shown = c;
-        distance_cm = c.safety == FAULT ? 0 : s.cm;
-        xSemaphoreGive(display_lock);
-        vTaskDelayUntil(&last, pdMS_TO_TICKS(20));
+        Events e = read_panel();
+        portENTER_CRITICAL(&stop_lock);
+        e.stop = stop_pending || !gpio_get_level(GPIO_NUM_27);
+        stop_pending = false;
+        portEXIT_CRITICAL(&stop_lock);
+        advance(&line, e, line_ms());
+        actuate(&line);
+        xSemaphoreTake(snapshot_lock, portMAX_DELAY);
+        snapshot = line;
+        xSemaphoreGive(snapshot_lock);
+        vTaskDelayUntil(&last, pdMS_TO_TICKS(10));
     }
 }
 
-static void lcd_task(void *arg) {
+static void display_task(void *arg) {
     (void)arg;
     TickType_t last = xTaskGetTickCount();
     for (;;) {
-        xSemaphoreTake(display_lock, portMAX_DELAY);
-        Controller c = shown;
-        int cm = distance_cm;
-        xSemaphoreGive(display_lock);
-        dashboard(c, cm);
-        vTaskDelayUntil(&last, pdMS_TO_TICKS(250));
+        xSemaphoreTake(snapshot_lock, portMAX_DELAY);
+        Sorter current = snapshot;
+        xSemaphoreGive(snapshot_lock);
+        render_panel(&current, line_ms() - current.since);
+        vTaskDelayUntil(&last, pdMS_TO_TICKS(100));
     }
 }
 
-void start_tasks(void) {
-    display_lock = xSemaphoreCreateMutex();
-    if (!display_lock ||
-        xTaskCreatePinnedToCore(control_task, "acc", 3072, NULL, 3, NULL, 1) != pdPASS ||
-        xTaskCreatePinnedToCore(ping_task, "ping", 2048, NULL, 2, NULL, 1) != pdPASS ||
-        xTaskCreatePinnedToCore(lcd_task, "lcd", 4096, NULL, 1, NULL, 1) != pdPASS) {
+void start_line(void) {
+    snapshot_lock = xSemaphoreCreateMutex();
+    if (!snapshot_lock ||
+        xTaskCreatePinnedToCore(control_task, "line", 4096, NULL, 3, NULL, 1) != pdPASS ||
+        xTaskCreatePinnedToCore(display_task, "panel", 4096, NULL, 1, NULL, 1) != pdPASS)
         abort();
-    }
 }
 
 #include <Arduino.h>
 #include <Wire.h>
-
+#include <esp_arduino_version.h>
 
 
 // PCF8574 at 0x27. Write one LCD byte as two four-bit transfers.
@@ -201,58 +186,87 @@ static void row(int n, const char *str) {
   for (int i = 0; i < 20; ++i) lcdByte(*str ? *str++ : ' ', 1);
 }
 
-void trigger_ping(void) {
-  digitalWrite(19, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(19, LOW);
-}
 
-bool button_event(int pin) {
-  static uint8_t history[2];
+static bool pressed(int pin) {
+  static uint8_t recent[2];
   static bool held[2];
   int i = pin == 25 ? 0 : 1;
-  history[i] = ((history[i] << 1) | (digitalRead(pin) == LOW)) & 3;
-  if (!history[i]) held[i] = false;
-  if (history[i] != 3 || held[i]) return false;
+  recent[i] = ((recent[i] << 1) | (digitalRead(pin) == LOW)) & 7;
+  if (!recent[i]) held[i] = false;
+  if (recent[i] != 7 || held[i]) return false;
   held[i] = true;
   return true;
 }
 
-void lamps(int green, int amber, int red) {
-  digitalWrite(27, green);
-  digitalWrite(14, amber);
-  digitalWrite(13, red);
+Events read_panel(void) {
+  Events e;
+  e.input = measure_item(analogRead(34), analogRead(35));
+  e.load = pressed(25);
+  e.reset = pressed(26);
+  e.stop = false;
+  return e;
 }
 
-void dashboard(Controller c, int cm) {
-  const char *state = c.safety == WAITING ? "WAIT" :
-                      c.safety == FAULT ? "FAULT" :
-                      c.safety == BRAKE ? "BRAKE" :
-                      c.motion == CRUISE ? "CRUISE" :
-                      c.motion == FOLLOW ? "FOLLOW" : "READY";
-  char line[24];
-  snprintf(line, sizeof line, "ACC  %-6s  %s", state, c.rain ? "RAIN" : "DRY");
-  row(0, line);
-  snprintf(line, sizeof line, "Speed %2d / %d km/h", c.speed, c.rain ? 60 : 90);
-  row(1, line);
-  snprintf(line, sizeof line, "Range %3d cm  G%3d", cm, c.rain ? 160 : 120);
-  row(2, cm ? line : "No range data");
-  row(3, c.safety == WAITING ? "Reading sensor..." :
-         c.safety != CLEAR_ROAD ? (cm >= 50 ? "A: reset brake" : "STOP / clear path") :
-         c.motion != IDLE ? "A:stop   B:mode" :
-         cm < 50 ? "Need 50 cm to start" : "A:start  B:mode");
+static void move_gate(int pin, int pulse_us) {
+  uint32_t duty = (pulse_us * 65535u + 10000u) / 20000u;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(pin, duty);
+#else
+  ledcWrite(pin - 18, duty);
+#endif
+}
+
+void actuate(const Sorter *s) {
+  bool gate = !s->stopped && s->phase == DIVERT;
+  bool belt = !s->stopped && (s->phase == TRAVEL || (gate && s->lane == STRAIGHT_BIN));
+  digitalWrite(14, belt);
+  digitalWrite(13, s->stopped);
+  static int previous = -1;
+  int selected = gate ? (int)s->lane : (int)STRAIGHT_BIN;
+  if (previous != selected) {
+    move_gate(18, selected == LEFT_BIN ? 600 : 1500);
+    move_gate(19, selected == RIGHT_BIN ? 2400 : 1500);
+    previous = selected;
+  }
+}
+
+void render_panel(const Sorter *s, uint32_t age) {
+  const char *path = s->lane == LEFT_BIN ? "LEFT" : s->lane == RIGHT_BIN ? "RIGHT" : "PASS";
+  char buf[32];
+  snprintf(buf, sizeof buf, "%-5s %2umm > %s", s->item.blue ? "BLUE" : "RED",
+           (unsigned)s->item.mm, path);
+  row(0, s->stopped ? "!! EMERGENCY STOP !!" : buf);
+  if (s->stopped) row(1, "Release X, press R");
+  else if (s->phase == READY) row(1, "READY    A: load");
+  else if (s->phase == TRAVEL) {
+    strcpy(buf, "[..................]");
+    buf[1 + (age < BELT_MS ? age * 18 / BELT_MS : 17)] = '#';
+    row(1, buf);
+  } else row(1, s->phase == DIVERT ? "SORTING..." : "RETURNING...");
+  snprintf(buf, sizeof buf, "L:%03lu R:%03lu S:%03lu",
+           (unsigned long)(s->count[0] % 1000), (unsigned long)(s->count[1] % 1000),
+           (unsigned long)(s->count[2] % 1000));
+  row(2, buf);
+  snprintf(buf, sizeof buf, "TOTAL %lu", (unsigned long)(s->count[0]+s->count[1]+s->count[2]));
+  row(3, buf);
 }
 
 void setup() {
-  pinMode(18, INPUT);
-  for (int pin : {19, 27, 14, 13}) pinMode(pin, OUTPUT);
-  pinMode(25, INPUT_PULLUP);
-  pinMode(26, INPUT_PULLUP);
+  for (int p : {25, 26, 27}) pinMode(p, INPUT_PULLUP);
+  for (int p : {13, 14}) pinMode(p, OUTPUT);
+  analogReadResolution(12);
+  for (int p : {18, 19}) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcAttach(p, 50, 16);
+#else
+    ledcSetup(p - 18, 50, 16);
+    ledcAttachPin(p, p - 18);
+#endif
+    move_gate(p, 1500);
+  }
   lcdInit();
-  attachInterrupt(18, echo_edge, CHANGE);
-  start_tasks();
+  attachInterrupt(27, stop_irq, FALLING);
+  start_line();
 }
 
-void loop() {
-  delay(1000);
-}
+void loop() { delay(1000); }

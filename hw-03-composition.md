@@ -1,28 +1,20 @@
-# دو ماشین هم‌زمان
-
-ماشین حرکت بین توقف، کروز و تعقیب جابه‌جا می‌شود. ماشین ناظر مستقل از درخواست حرکت، سن آخرین نمونه و فاصله را بررسی می‌کند.
+# جلسهٔ ۳ | خط تولید و ناظر توقف
 
 ```mermaid
 stateDiagram-v2
-    state Controller {
-        [*] --> Idle
-        Idle --> Cruise : run
-        Cruise --> Follow : near
-        Follow --> Cruise : far
-        Follow --> Idle : cancel or trip
-        Cruise --> Idle : cancel or trip
+    state Sorter {
+        [*] --> Ready
+        Ready --> Travel : load
+        Travel --> Divert : arrival
+        Divert --> Return : count once
+        Return --> Ready : retracted
         --
-        [*] --> Waiting
-        Waiting --> Clear : valid and clear
-        Waiting --> Fault : timeout
-        Waiting --> Brake : danger
-        Clear --> Fault : stale
-        Clear --> Brake : danger
-        Brake --> Fault : stale
-        Fault --> Brake : danger
-        Fault --> Clear : safe reset
-        Brake --> Clear : safe reset
+        [*] --> Enabled
+        Enabled --> Latched : falling edge or low level
+        Latched --> Enabled : released and reset
     }
 ```
 
-هر دو ماشین با یک نمونه و یک ساعت منطقی اجرا می‌شوند. ناظر اول به‌روز می‌شود و در حالت خطر، حرکت را به توقف می‌برد. اگر در یک گام هم کلید شروع زده شود و هم فاصله ۳۰ باشد، چراغ قرمز روشن می‌شود. رفع خطر فقط اجازهٔ بازنشانی می‌دهد. برای حرکت دوباره یک فشار مجزای کلید لازم است.
+وقفهٔ کلید قرمز مستقل از سیکل عادی ثبت می‌شه. در هر نوبت کنترل، ابتدا وضعیت ناظر بررسی می‌شه. اگر ناظر قفل باشه، ماشین حرکت به Ready برمی‌گرده و تا بازنشانی، خروجی‌ها در وضعیت توقف می‌مونن.
+
+اگر توقف هم‌زمان با پایان تفکیک نمونه‌برداری بشه، شمارنده افزایش پیدا نمی‌کنه. اگه قطعه قبلاً شمرده شده و جک داره برمی‌گرده، عدد ثبت‌شده حفظ می‌شه. قطعهٔ نیمه‌کاره بعد از بازنشانی خودکار وارد چرخه نمی‌شه.

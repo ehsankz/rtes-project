@@ -1,26 +1,22 @@
-# از فاصله تا سرعت
+# جلسهٔ ۲ | شرط و زمان
 
-فاصلهٔ d به سانتی‌متر، سرعت نمایشی v و حالت رانندگی m متغیرهای مدل‌اند. حد تعقیب g در حالت عادی ۱۲۰ و در حالت بارانی ۱۶۰ است. ورودی فاصله باید حداکثر ۲۵۰ میلی‌ثانیه قدمت داشته باشد.
+دو ورودی آنالوگ داریم. ورودی رنگ به یک عدد بین ۰ تا ۴۰۹۵ تبدیل می‌شه. از ۲۰۴۸ به بالا آبی و بقیه قرمزن. اندازهٔ شبیه‌سازی‌شده بین ۱۰ تا ۹۰ میلی‌متره. قطعهٔ ۵۰ میلی‌متری هم بزرگ حساب می‌شه.
+
+در لحظهٔ ورود، مشخصات قطعه در item و مسیرش در lane ذخیره می‌شن. زمان شروع هر مرحله در since قرار می‌گیره. بنابراین تغییر ولوم وسط کار روی قطعهٔ بعدی اثر می‌ذاره.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle
-    Idle --> Cruise : run and d >= g
-    Idle --> Follow : run and 50 <= d < g
-    Cruise --> Follow : d < g
-    Follow --> Cruise : d >= g + 10
-    Cruise --> Idle : cancel
-    Follow --> Idle : cancel
-    state safety <<choice>>
-    Cruise --> safety : trip
-    Idle --> safety : trip
-    Follow --> safety : trip
-    safety --> Brake : d <= 35
-    safety --> Fault : stale or invalid
-    Brake --> Idle : fresh and d >= 50 and reset
-    Fault --> Idle : fresh and d >= 50 and reset
-    Brake --> Fault : stale
-    Fault --> Brake : fresh and d <= 35
+    [*] --> Ready
+    Ready --> Travel : load / latch item and lane
+    Travel --> Gate : elapsed >= 1500 ms
+    state Gate <<choice>>
+    Gate --> Straight : size >= 50
+    Gate --> Left : small and red
+    Gate --> Right : small and blue
+    Left --> Return : after 800 ms / count L
+    Right --> Return : after 800 ms / count R
+    Straight --> Return : after 800 ms / count S
+    Return --> Ready : after 500 ms
 ```
 
-شرط خطر پیش از فرمان عادی بررسی می‌شود. اولین نمونهٔ معتبر، پایان انتظار راه‌اندازی است. اگر نمونه نرسد، بعد از ۲۵۰ میلی‌ثانیه خطا داریم. در هر گام ۲۰ میلی‌ثانیه‌ای، v حداکثر یک واحد زیاد یا سه واحد کم می‌شود. توقف، خطا و ترمز فوراً خروجی مدل را صفر می‌کنند. فاصلهٔ ۱۰ سانتی‌متری بین ورود و خروج از تعقیب جلوی عوض شدن پی‌درپی وضعیت را می‌گیرد.
+سه شاخهٔ خروجی بالا در کد با یک حالت Divert و سه مقدار lane پیاده شدن. زمان سپری‌شده با تفریق بدون علامت به دست میاد تا عبور ساعت از بیشترین عدد ۳۲ بیتی مشکل نسازه. در حالت عادی چرخه ۲٫۸ ثانیه طول می‌کشه. [ناظر توقف](hw-03-composition.md) روی همهٔ مراحل اولویت داره.
